@@ -1,0 +1,269 @@
+\documentclass[12pt, a4paper]{article} 
+
+% --- Essential Packages ---
+\usepackage[margin=1in]{geometry} % Standard 1-inch margins
+\usepackage{amsmath, amssymb}     % For complex equations and math symbols
+\usepackage{graphicx}             % For including diagrams and graphs
+\usepackage{hyperref}             % For clickable links and cross-references
+\usepackage{cite}                 % For standard citation formatting
+\usepackage{setspace}             % For adjusting line spacing
+\usepackage{cleveref}
+\usepackage{amsthm}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{observation}{Observation}
+\newtheorem{corollary}{Corollary}
+\newtheorem{remark}{Remark}
+\newtheorem{claim}{Claim}
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{example}{Example}
+\newtheorem{note}{Note}
+
+\newcommand{\norm}[1]{\left\| {#1}\right\|}
+\newcommand{\trnorm}[1]{\left\| {#1}\right\|_{\mathrm{tr}}}
+\newcommand{\abs}[1]{\left| {#1}\right|}
+
+
+\setlength{\parindent}{0pt}
+
+% --- Title and Author Details ---
+\title{Quantum Algorithm for Simulating Real Time Evolution of Lattice Hamiltonians}
+
+\author{
+    Rijul Saigal \\
+    Roll No: 2022114001
+    \vspace{0.5cm} % Extra space before the next author
+    \and
+    Sairam Narendra \\
+    Roll No: 2022113004
+    \vspace{0.5cm}
+    \and
+    Harshvardhan Pandey \\
+    Roll No: 2022112006
+}
+% \date{\today}
+\begin{document}
+\nocite{Haah_2021}
+
+\maketitle
+
+\begin{abstract}
+
+\end{abstract}
+
+\vspace{0.5cm} % Adds a bit of breathing room before the main text
+
+\section{Introduction}
+
+The Hamiltonian simulation problem is a standard formalization of the problem of simulating the time evolution of a quantum system. In this problem, we assume the quantum system whose time evolution we wish to simulate consists of $n$ qubits and we want to simulate its time evolution for time $T$, in the sense that we are provided with the initial state $|\psi(0)\>$ and we want to compute the state of the system at time $T$, $|\psi(T)\>$. The goal of an efficient simulation is to solve the problem in time polynomial in $n$ and $T$.
+    
+    The state of a system of $n$ qubits can be described by a complex vector of dimension $2^n$ of unit norm. Since we are studying quantum algorithms for the problem, we are given the input as an $n$-qubit quantum state, and have to output an $n$-qubit quantum state. The relation between the output state at time $T$ and the initial state at time $0$ is given by the Schr\"odinger equation
+    \begin{align}
+    \i\frac{\mathrm{d}}{\mathrm{d}t}|\psi(t)\>=H(t)|\psi(t)\>,
+    \end{align}
+    where the Hamiltonian $H$, a $2^n \times 2^n$ complex Hermitian matrix, has entries which may also be functions of time. The Hamiltonian captures the interaction between the constituents of the system and governs time dynamics. In the special case where the Hamiltonian is independent of time, the  Schr\"odinger equation can be solved to yield  $|\psi(T)\>=e^{-iHT}|\psi(0)\>$.
+    
+More formally, the input to the Hamiltonian simulation problem consists of a Hamiltonian $H$ 
+(or $H(t)$ in the time-dependent case), a time $T$, and an error parameter $\epsilon$. 
+The goal is to output a quantum circuit that approximates the time evolution unitary matrix, to an error parameter $\epsilon$.Here, approximation, is defined in terms of the spectral norm of of the matrix.
+\begin{align*}
+\sup_\rho \frac 1 2 \trnorm{ (V\otimes I) \rho (V\otimes I)^\dagger - (U\otimes I) \rho (U\otimes I)^\dagger }
+\le \norm{V - U} \label{eq:cbnorm-opnorm}
+\end{align*}
+
+\section{Related Works}
+Quantum simulation was one of the earliest compelling motivations for quantum computing. Feynman
+argued that classical computers appear poorly matched to generic many-body quantum dynamics
+because the Hilbert space dimension grows exponentially with system size. LLoyd had implemented this idea, utilizing the fact that hamiltonians can be written as a sum of local hamiltonians, and this can be used to decompose the time-evolution unitary, into a product of time-unitaries of lower-rank hamiltonians. Furthermore, we can look at time-evolution for some time t, as r time evolutions, for timestep $t/r$. 
+\begin{equation}
+    H = \sum_{j=1}^m H_j,
+\end{equation}
+\begin{equation}
+    U(t) = e^{-\mathrm{i}Ht}
+\end{equation}
+\begin{equation}
+    \left(\prod_{j=1}^m e^{-\mathrm{i}H_j t/r}\right)^r,
+\end{equation}
+This is what we call trotterization in digital quantum simulation. More specifically, this is first-order trotterization of a hamiltonian.
+
+Existing algorithms perform higher-order trotterizations leading to more sophisticated circuits which intern have lower time complexities. 
+
+Fundamentally, there exist 2 main families of algorithms for digital quantum simulations.
+\paragraph{Trotterization-Based Methods:} These methods expand upon different orders of trotterization, for decomposition of the evolution operator, into evolution operators of smaller time-steps. Apply the product formula to different orders once on the same matrix.    
+\paragraph{LCoU Based Methods:} These methods decompose the time-evolution unitary into a sum of product formulas, i.e., some linear combination of product formulas. The entire idea is that, you build several approximation paths and average them coherently so their errors cancel.  
+
+
+The main limitation of these earlier product-formula and compilation approaches is that, although
+they exploit locality at the level of writing H as a sum of few-body terms, they do not fully exploit
+the geometry of lattice Hamiltonians when bounding simulation cost. This issue comes into play, when creating a circuit to simulate a hamiltonian of a system with a large spacetime volume, ideally speaking, "nature" performs these time evolutions with resources proportional logarithmically to spacetime volume $nT$. Prior best algorithms, for simulation for geometrically local/sparse algorithms, had a query complexity of $O(nT polylog(nT/{\epsilon})$. One example of a paper which attempted to solve hamiltonian simualtion for sparse hamiltonian systems, was the paper by \cite{Berry_2015}, where they approximate the time-evolution operator, via a truncated taylor series expansion, leading to a query-complexity of $O(nT polylog(nT/\epsilon))$. The paper by 
+
+\section{Useful Lemmas for the Algorithm}
+
+\begin{lemma}
+    \label{lemma4}
+    Let $A_t$ and $B_t$ be continuous time-dependent Hermitian operators, and let $U_t^A$ and $U_t^B$ with $U_0^A = U_0^B = \mathbf{1}$ be the corresponding time evolution unitaries. Then the following hold:
+
+    \begin{enumerate}
+        \item $W_t = (U_t^B)^\dagger U_t^A$ is the unique solution of $\mathbf{i} \partial_t W_t = (U_t^B)^\dagger (A_t - B_t) U_t^B W_t$ and $W_0 = \mathbf{1}$.
+        \item If $\|A_s - B_s\| \le \delta$ for all $s \in [0, t]$, then $\|U_t^A - U_t^B\| \le t\delta$.
+    \end{enumerate}
+
+\end{lemma}
+
+\begin{proof}
+    \begin{enumerate}
+        \item Since we have a first order differential equation with a boundary condition, we just need to show that the given solution follows the differential equation and corresponding boundary condition. $\left(U_0^B\right)^{\dagger}\left(U_0^A\right) = \mathbf{1} \cdot \mathbf{1} = \mathbf{1}$. By Schrodinger's equation, $i\partial_t{U}_t^B = B_tU_t^B$, which implies $ -i\left(\partial_t{U_t^B}\right) ^ {\dagger} = \left(U_t^B\right) ^ {\dagger}B_t$. Similarly, $i\partial_t{U}_t^A = B_tU_t^A$. Thus,
+        \begin{align*}
+            i\partial_t{\left(\left(U_t^B\right)^{\dagger} U_t^A\right)} 
+            &= i\left(\partial_t{U_t^B}\right)^{\dagger}U_t^A + i\left(U_t^B\right)^{\dagger} \partial_t{U_t^A} \\
+            &= - \left(U_t^B\right) ^ {\dagger}B_t U_t^A + \left(U_t^B\right)^{\dagger} A_t U_t^A \\
+            &= \left(U_t^B\right)^{\dagger} \left(A_t - B_t\right) U_t^A \\
+            &= \left(U_t^B\right)^{\dagger} \left(A_t - B_t\right) U_t^B \left(U_t^B\right)^{\dagger} U_t^A 
+        \end{align*}
+        Thus, $W_t = \left(U_t^B\right)^{\dagger} U_t^A$ is the solution to the given differential equation.
+
+        \item We do not understand the proof in the paper, so we give our own proof. By fundamental theorem of calculus $\int_0^t \left( \partial_sW_s ds\right) = W_t - W_0 = W_t - \mathbf{1}$. But we know $\partial_sW_s  = -i(U_s^B)^\dagger (A_s - B_s) U_s^B W_s$. Thus,
+        \begin{align*}
+            \left\| W_t - 1 \right\| &= \left \| \int_0^t -i  (U_s^B)^\dagger (A_s - B_s) U_s^B W_s ds \right \| \\
+            & \le \int_0^t \left \| -i (U_s^B)^\dagger (A_s - B_s) U_s^B W_s \right \| ds
+        \end{align*}
+        The inequality is due to triangle inequality. Now, the norm we are considering is the matrix spectral norm, which doesn't change by multiplication with a unitary matrix. Note that $-i(U_s^B)^{\dagger}$, and $U_s^BW_s = U_s^A$ are both unitaries. Thus,
+        \begin{align*}
+            \left \| W_t - \mathbf{1} \right \| &\le \int_0^t \left \| A_s - B_s \right \| ds \\
+             &\le \int_0^t \delta ds = \delta t.
+        \end{align*}
+        Now, note that $W_t - \mathbf{1} = \left(U_t^B\right)^{\dagger} U_t^A - \left(U_t^B\right)^{\dagger} U_t^B = \left(U_t^B\right)^{\dagger} \left(U_t^A - U_t^B\right) $. So, $\left \| W_t - \mathbf{1} \right \| = \left | U_t^A - U_t^B \right|$. This gives us our final result $\|U_t^A - U_t^B\| \le t\delta$.
+    \end{enumerate}
+\end{proof}
+
+
+If two spinors are very far apart, then for any interaction between them to be significant, the system needs to evolve for a considerable amount of time. A simple bound would be that if two spinors are $cT$ units of distance apart (where $c$ is the speed of light), then there is no interaction between them in $\tilde{T} < T$ time. Lieb-Robinson bounds are a non relativistic analog of the light cone. The exact version of the Lieb-Robinson bounds used in this paper is the following.
+
+\begin{lemma}[Lieb-Robinson Bounds]
+    \label{lemma5}
+    Let $H = \sum_{X} h_X$ be a local Hamiltonian and $O_X$ be any operator supported on $X$, and $\ell = \left \lfloor \operatorname{dist}(X, \Lambda \backslash X) \right \rfloor$. Then
+    \begin{equation}
+        \left\| (U_t^H)^{\dagger} O_X U_t^H - (U_t^{H_{\Omega}})^{\dagger} O_X U_t^{H_{\Omega}} \right\| \leq |X| \|O_X\| \frac{(2\zeta_0|t|)^{\ell}}{\ell!},
+    \end{equation}
+    where $\zeta_0 = \max_{p \in \Lambda} \sum_{Z \ni p} |Z| \|h_Z\| = \mathcal{O}(1)$, and $H_{\Omega} = \sum_{X \subseteq \Omega} h_X$. In particular, there are constants $v_{LR} > 0$ called the Lieb-Robinson velocity and $\mu > 0$, such that for $\ell \ge v_{LR}|t|$, we have 
+    \begin{equation}
+        \left\| (U_t^H)^\dagger O_X U_t^H - (U_t^{H_\Omega})^\dagger O_X U_t^{H_\Omega} \right\| \le \mathcal{O}(|X| \|O_X\| \exp(-\mu\ell)).
+    \end{equation}
+\end{lemma}
+
+This lemma helps us divide our lattice into small chunks who's evolution can be considered independent with a small margin of error.
+
+
+\begin{lemma}
+    \label{lemma6}
+    Let $H = \sum_X h_X$ be a local Hamiltonian. Then there is a constant $\mu > 0$ such that for any disjoint regions $A, B, C$, and for a constant $t$, we have
+    \begin{equation}
+    \left\| U_t^{H_{A \cup B}} (U_t^{H_B})^\dagger U_t^{H_{B \cup C}} - U_t^{H_{A \cup B \cup C}} \right\| \le \mathcal{O}(e^{-\mu \operatorname{dist}(A,C)}) \sum_{X: \operatorname{bd}(AB,C)} \|h_X\|,
+    \end{equation}
+    where $X : \operatorname{bd}(AB,C)$ means that $X \subseteq A \cup B \cup C$ and $X \not\subseteq A \cup B$ and $X \not\subseteq C$.
+\end{lemma}
+
+\begin{proof}
+    If $\operatorname{dist}(A, C) \leq 1$, then $2e \cdot e^{-\operatorname{dist}(A, C)} \geq 2e \cdot e^{-1} = 2 = \norm{U_t^{H_{A \cup B}} (U_t^{H_B})^\dagger U_t^{H_{B \cup C}}} + \norm{U_t^{H_{A \cup B \cup C}}} \geq \norm{U_t^{H_{A \cup B}} (U_t^{H_B})^\dagger U_t^{H_{B \cup C}} - U_t^{H_{A \cup B \cup C}}}$. Thus, the bound trivially holds when $\operatorname{dist}(A, C) \leq 1$. From here on assume $\operatorname{dist}(A, C) > 1$. 
+    
+    Consider the following small observation.
+    $$U_t^{H_{A\cup B\cup C}} = U_t^{H_{A\cup B}+H_C}{\left(U_t^{H_{A\cup B}+H_C}\right)^{\dagger} U_t^{H_{A\cup B\cup C}}}$$
+
+    Now, let $W_t = {\left(U_t^{H_{A\cup B}+H_C}\right)^{\dagger} U_t^{H_{A\cup B\cup C}}}$. By \Cref{lemma4}, $W_t$ is the evolution unitary when the Hamiltonian is
+    $$\left(U_t^{H_{A\cup B}+H_C}\right)^{\dagger} \left(H_{A\cup B\cup C} - H_{A\cup B} - H_C\right) U_t^{H_{A\cup B}+H_C} = \left(U_t^{H_{A\cup B}+H_C}\right)^{\dagger} H_{\text{bd}} U_t^{H_{A\cup B}+H_C}$$
+    where we define $H_{\text{bd}} = H_{A\cup B\cup C} - H_{A\cup B} - H_C$. Consider $O_X = H_{\text{bd}}$, and $X$ be the support of $H_{\text{bd}}$, ie $X = \bigcup_{Y: \operatorname{bd}(AB, C)} Y$. Let $\Omega = B \cup C$. Now, $\operatorname{dist}(X, (A\cup B \cup C) \backslash (B \cup C)) = \operatorname{dist}(X, A) = \operatorname{dist}(x, a)$, for some $x \in X$, and $a \in A$. Let's say $\forall c \in C$ such that $\operatorname{dist}(x, c) > 1$. Now, $\exists Y \subseteq X$, such that $x \in Y$, and $\operatorname{diam}(Y) \leq 1$. If $\exists c^\prime \in Y \cap C$, then $\operatorname{dist}(x, c^\prime) \leq 1$. However, that is not possible by our assumption. But then $Y \subseteq A \cup B$, but that is also not possible. Thus, our initial assumption must be wrong, and there is some $c \in C$, such that $\operatorname{dist}(x, c) \leq 1$. So, $\operatorname{dist(A, C)} \leq \operatorname{dist}(a, c) \leq \operatorname{dist}(x, a) + \operatorname{x, c} \leq \operatorname{dist}(X, A) + 1$. Thus, $\operatorname{dist(X, A} \ge \operatorname{dist}(A, C) - 1$. Now set $\ell = \left \lfloor \operatorname{dist}(X, A) \right \rfloor \geq \left \lfloor \operatorname{dist}(A, C) - 1 \right \rfloor \geq \operatorname{dist}(A, C) - 2$.
+
+    Applying \Cref{lemma5} with $O_X = H_{\text{bd}}$, we obtain:
+    $$\left\| \left(U_t^{H_{A\cup B}+H_C}\right)^{\dagger} H_{\text{bd}} U_t^{H_{A\cup B}+H_C} - \left(U_t^{H_B+H_C}\right)^{\dagger} H_{\text{bd}} U_t^{H_B+H_C} \right\| \le \mathcal{O}\left(\left\|H_{\text{bd}}\right\|\exp(-\mu \ell)\right)$$
+    for some $\mu>0$. Note that we are only able to use this since $t$ is considered to be constant. Else we would have to show that $\ell$ is large enough for the inequality. In case $\ell < v_{LR}|t|$, we can use some trickery. It is clear that the LHS in the previous inequality is upperbounded by $2\norm{H_{\text{bd}}}$ trivially. So, $\text{LHS} \le 2 \norm{H_{\text{bd}}} \cdot \frac{e^{-\mu l}}{e^{-\mu l}} \leq 2 \norm{H_{\text{bd}}} \cdot \frac{\exp{(-\mu l)}}{\exp{(-\mu v_{LR} l)}} \le  2 \norm{H_{\text{bd}}} \cdot \frac{\exp{(-\mu l)}}{\exp{(-\mu v_{LR}^2 |t|)}}= \mathcal{O}(\norm{H_{\text{bd}}} \exp(-\mu \ell))$. Using $\ell \geq \operatorname{dist}(A, C) - 2$ and the fact that $\left\|H_{\text{bd}}\right\| \le \sum_{X:\text{bd}(A\cup B,C)}\left\|h_X\right\|$, we can bound the error by $\delta = \mathcal{O}\left(e^{-\mu \cdot \text{dist}(A,C)}\sum_{X:\text{bd}(A\cup B,C)}\left\|h_X\right\|\right)$.
+
+     \Cref{lemma4} comes in handy to find the evolution unitary when the Hamiltonian is \\ $\left(U_t^{H_B+H_C}\right)^{\dagger} \left((H_{\text{bd}} + H_B + H_C) - (H_B+H_C)\right) U_t^{H_B+H_C}$. The unitary generated is
+    $$\left(U_t^{H_B+H_C}\right)^{\dagger} U_t^{H_{\text{bd}}+H_B+H_C} = \left(U_t^{H_B+H_C}\right)^{\dagger} U_t^{H_{B\cup C}}$$
+    where we used the fact that $H_{A\cup B\cup C} - H_{A\cup B} + H_B = H_{B\cup C}$ (since we are assuming $\operatorname{dist}(A, C) > 1$).
+
+    Applying \Cref{lemma4} to $W_t$ and this newly generated unitary, we get:
+    $$\left\| W_t - \left(U_t^{H_B+H_C}\right)^{\dagger} U_t^{H_{B\cup C}} \right\| \le t\delta = \mathcal{O}(\delta)$$
+
+    Using the definition of $W_t$ and the unitary invariance of the spectral norm (multiplying by the unitary $U_t^{H_{A\cup B}+H_C}$ doesn't change the norm), we have:
+    \begin{align*}
+        \left\|W_t - \left(U_t^{H_B+H_C}\right)^{\dagger} U_t^{H_{B\cup C}}\right\| &= \left\| \left(U_t^{H_{A\cup B}+H_C}\right)^{\dagger} U_t^{H_{A\cup B\cup C}} - \left(U_t^{H_B+H_C}\right)^{\dagger} U_t^{H_{B\cup C}} \right\| \\
+        &= \left\| U_t^{H_{A\cup B\cup C}} - U_t^{H_{A\cup B}+H_C} \left(U_t^{H_B+H_C}\right)^{\dagger} U_t^{H_{B\cup C}} \right\|
+    \end{align*}
+    
+    Because the sets $A$, $B$, and $C$ are disjoint, operators acting exclusively on them commute. Thus, $U_t^{H_{A\cup B}+H_C} = U_t^{H_{A\cup B}}U_t^{H_C}$ and $U_t^{H_B+H_C} = U_t^{H_B}U_t^{H_C}$. Substituting these gives:
+    \begin{align*}
+        &= \left\| U_t^{H_{A\cup B\cup C}} - \left(U_t^{H_{A\cup B}} U_t^{H_C}\right) \left(U_t^{H_B} U_t^{H_C}\right)^{\dagger} U_t^{H_{B\cup C}} \right\| \\
+        &= \left\| U_t^{H_{A\cup B\cup C}} - U_t^{H_{A\cup B}} U_t^{H_C} \left(U_t^{H_C}\right)^{\dagger} \left(U_t^{H_B}\right)^{\dagger} U_t^{H_{B\cup C}} \right\| \\
+        &= \left\| U_t^{H_{A\cup B\cup C}} - U_t^{H_{A\cup B}} \left(U_t^{H_B}\right)^{\dagger} U_t^{H_{B\cup C}} \right\|
+    \end{align*}
+    This yields the desired inequality as presented in the lemma.
+\end{proof}
+
+
+\section{Algorithm}
+The main algorithmic result obtained in \cite{Haah_2021} goes as follows: 
+    \begin{theorem}
+        Let $H(t) = \sum_{X \subseteq \Lambda} h_X(t)$ be a time-dependent Hamiltonian
+        on a lattice $\Lambda$ of $n$ qubits, embedded in the Euclidean metric space $\mathbb R^D$.
+        Assume that every unit ball contains $\calO(1)$ qubits and	$h_X = 0$ if $\diam(X) > 1$.
+        Also assume that every local term $h_X(t)$ is efficiently computable (e.g., analytic), piecewise slowly varying on time domain $[0,T]$, and has  $\norm{h_X(t)} \le 1$ for any $X$ and $t$.
+        Then, there exists a quantum algorithm that can approximate the time evolution of $H$
+        for time $T$ to accuracy $\epsilon$ using $O( Tn polylog(Tn/\epsilon))$ $2$-qubit local gates,
+        and has depth $O(T polylog(Tn/\epsilon))$.
+        \label{thm:main}
+    \end{theorem}
+
+Intuititvely,\cite{Haah_2021} provides a method to split hamiltonian simulation into a set of forward time-evolution operators, and backward time-evolution operators each of which apply to different lattice subspaces. Each of these time-evolution operators can be implemented by any method that decomposes efficiently computable unitaries into quantum circuit, so the method requires one to have a subroutine that can efficiently implement these local hamiltonians.
+
+Let us prove this theorem, using an example system of a 1D lattice chain hamiltonian $H$, of length $L$ with \mathcal{O}(L) qubits. $H$ is also geometrically local, where  $H = \sum h_X$, where each hamiltonian $h_X$ acts only on some lattice subspace of length $l$ such that $l \ll L$. $h_X$ is a hamiltonian that can be implemented as a quantum circuit via known subroutines. 
+\begin{enumerate}
+    \item Say this metric space can be divided into 2 distinct blocks, $A$ and $B$; Consider blocks $A$ and $Y\cup B$ such that their intersection $Y$ has length $l \ll L$.
+    \item Applying \Cref{lemma6}, we approximate: 
+    $$ e^{-itH} \approx e^{-itH_{Y\cup B}} \cdot  e^{itH_{Y}} \cdot e^{-itH_A} $$
+    This operation incurs an error of $\delta$. Where 
+    $$\delta = \mathcal O(e^{-\mu.dist(A,B)})\cdot\sum_{x:bd(A,C)}h_x$$ 
+    However, since the number of hamiltonian terms at the boundary between two blocks in a 1-D chain system, is basically the number of hamiltonian terms that would be present at a point, which would be \mathcal(O(1)), and since $|| h_x|| \le 1$, hence $\sum_x ||h_x|| = \mathcal O(1)$, and since $dist(A,B) = l$, as the overlap between both blocks is $l$ 
+    $$\delta = \mathcal O(e^{-\mu l})$$
+    \item Now, we perform this operation $L/l$ times, such that all of our blocks are implementable via some known subroutine, with some error $\epsilon$. This in-turn translates to an error of \mathcal{O($L\delta/l$)}.
+\end{enumerate}
+% add handdrawn figure here ? or figure made in latek ? 
+
+Now, let us see how this extends to a generic $D$ dimensional system, hence a $D$-dimensional lattice of length $L$ in each dimension. There are a sequence of decompositions that we will use to show this error bound.
+\begin{enumerate}
+    \item  We first decompose the entire metric space into slabs of volume $L^{D-1} \times 2l$, basically performing the above procedure for a single dimension. Now, let us evaluate the error that arises from this operation, for the interface between two of these slabs, lets say these are slabs $A$ and $Y\cup B$, with hyperplane areas $L^{D-1} \times 2l$, where $Y = A\cap {Y\cup B}$, and $Area(Y) = L^{D-1} \times l$.   
+    $$\delta = \mathcal O(e^{-\mu dist(A,Y}$$
+    
+\end{enumerate}
+
+ 
+% i will add stuff in a bit, forgive me harsh-san, was watching incredibles %
+
+\section{Optimality}
+
+\begin{lemma}
+    \label{lemma7}
+    Let $U$ be a depth-$T$ quantum circuit on $n$ qubits that uses local 2-qubit gates from any gate set. Then there exists a piecewise constant bounded 1D Hamiltonian $H(t)$ such that the time evolution due to $H(t)$ for time $T$ exactly equals $U$.
+\end{lemma}
+
+\begin{proof}
+    First, we look at depth 1 circuit. This circuit can be represented as a single unitary $U$. Taking $H=i\log{U}$, we get $U=e^{-iH}$. Using this logic on a $T$ depth circuit, we can see the circuit as $U_TU_{T-1}...U_1$ where $U_i$ is the unitary corresponding to the $i$th layer.  
+    In this case we can take $H_i=i\log{U_i}$, getting $U_i=e^{-iH_i}$. From this we get a piecewise constant Hamiltonian with $T$ time slices.
+\end{proof}
+
+\begin{lemma}
+    \label{lemma9}
+    The number of Boolean functions $f : \{0, 1\}^n \to \{0, 1\}$ that can be computed with high probability by quantum circuits with unlimited ancilla qubits using $G$ non-local 2-qubit gates from any gate set is at most  $2^{\widetilde{\mathcal{O}}(G \log n)}$.
+\end{lemma}
+
+\begin{proof}
+    
+\end{proof}
+
+% --- References ---
+% Make sure to create a file named 'references.bib' in the same folder
+\bibliographystyle{plain} 
+\bibliography{references} 
+
+\end{document}
